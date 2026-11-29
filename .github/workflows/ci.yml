@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   guards:
-    # the leak guard, Ruff and the tests
+    # the leak guard, Ruff, shellcheck, and the tests (the macOS watcher's run on Linux's ps)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
@@ -23,5 +23,47 @@ jobs:
       - run: python tools/leak_guard.py
       - run: python -m ruff check tests tools
       - run: python -m ruff format --check tests tools
+      - run: shellcheck macos/*.sh
       - run: python -m pytest -q
 
+  macos:
+    # the watcher against macOS's own ps and bash 3.2
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: /bin/bash --version | head -1
+      - run: /bin/bash -n macos/mctimer.sh && /bin/bash -n macos/install-mctimer.sh
+      - run: python -m pytest -q tests/test_macos_watcher.py
+
+  windows:
+    # the scripts parse in Windows PowerShell 5.1 (what the tasks run), pass PSScriptAnalyzer, and the
+    # watcher closes a stand-in Minecraft
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($f in Get-ChildItem windows, tests\windows -Filter *.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { $failed = $true; "$($f.Name):$($e.Extent.StartLineNumber): $($e.Message)" }
+          }
+          if ($failed) { exit 1 }
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { throw 'PSScriptAnalyzer is not on this runner image' }
+          $found = 'windows', 'tests\windows' | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+          }
+          $found | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 200
+          if ($found) { exit 1 }
+      - name: watcher end to end
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\watcher.tests.ps1
