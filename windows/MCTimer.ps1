@@ -68,7 +68,7 @@ Add-Type -Namespace MCTimer -Name Wts -MemberDefinition @'
 public static extern bool WTSLogoffSession(IntPtr hServer, int sessionId, bool bWait);
 '@
 
-function Write-Log([string]$Message) {
+function Add-LogLine([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $Message)
 }
 
@@ -119,8 +119,8 @@ function Get-ChildSessionIds {
 
 function Send-Notice([string]$Text) {
     Set-Content -LiteralPath $NoticeFile -Value $Text -Encoding UTF8
-    try { Start-ScheduledTask -TaskName $NotifyTask } catch { Write-Log "Notify task failed: $($_.Exception.Message)" }
-    Write-Log "NOTICE: $Text"
+    try { Start-ScheduledTask -TaskName $NotifyTask } catch { Add-LogLine "Notify task failed: $($_.Exception.Message)" }
+    Add-LogLine "NOTICE: $Text"
 }
 
 function Invoke-ChildLogoff([string]$Text) {
@@ -130,11 +130,11 @@ function Invoke-ChildLogoff([string]$Text) {
     Start-Sleep -Seconds 10
     foreach ($id in $ids) {
         $ok = [MCTimer.Wts]::WTSLogoffSession([IntPtr]::Zero, [int]$id, $false)
-        Write-Log "Logoff session $id for $ChildUser -> $ok"
+        Add-LogLine "Logoff session $id for $ChildUser -> $ok"
     }
 }
 
-Write-Log "Watcher started: user=$ChildUser warn=${WarnMinutes}m grace=${GraceMinutes}m lockdown=$Lockdown"
+Add-LogLine "Watcher started: user=$ChildUser warn=${WarnMinutes}m grace=${GraceMinutes}m lockdown=$Lockdown"
 $state   = Read-State
 $lastUtc = [datetime]::UtcNow
 
@@ -149,7 +149,7 @@ while ($true) {
 
         if ($state.Date -ne (Get-Today)) {
             $state = New-State
-            Write-Log 'New day: counters reset'
+            Add-LogLine 'New day: counters reset'
         }
 
         $mc = @(Get-ChildMinecraft)
@@ -188,7 +188,7 @@ while ($true) {
             if ($remaining.TotalSeconds -le 0) {
                 $state.LockedOut = $true
                 Save-State $state
-                Write-Log 'Lockdown'
+                Add-LogLine 'Lockdown'
                 Stop-Minecraft $mc
                 if ($Lockdown -ne 'GameOnly') {
                     Invoke-ChildLogoff 'Time is up. Logging off now.'
@@ -202,6 +202,6 @@ while ($true) {
         Save-State $state
     }
     catch {
-        Write-Log "Error: $($_.Exception.Message)"
+        Add-LogLine "Error: $($_.Exception.Message)"
     }
 }
