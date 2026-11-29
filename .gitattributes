@@ -1,0 +1,4 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+# bash on macOS can't run a script with CR line ends
+*.sh text eol=lf

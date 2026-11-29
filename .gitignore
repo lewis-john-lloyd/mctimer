@@ -1,0 +1,27 @@
+# Tooling
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+node_modules/
+
+# A real machine's settings never enter this repo. The installers read the tally's address and token from
+# a local file, and clasp's files name the deployed script. The guards refuse these too; this keeps them
+# out of `git add .`.
+*.local
+mctimer.conf
+.clasp.json
+.clasprc.json
+*.log
+*.png
+*.jpg
+*.jpeg
+*.heic
+*.pdf
+*.zip
+!tests/fixtures/**
+!assets/**
+
+# Local agent worktrees
+.claude/

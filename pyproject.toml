@@ -1,0 +1,16 @@
+# Configuration for the Python tooling (the guards in tools/ and the tests). The timer itself is PowerShell
+# and bash; this file holds no package.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["F", "E9", "B"]
+ignore = ["B905"]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
